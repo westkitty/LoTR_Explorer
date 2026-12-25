@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ARDA — The World That Was</title>
+    <meta
+      name="description"
+      content="A living Three.js historical observatory tracing the creation, transformation, loss, and inheritance of Tolkien's Arda."
+    />
+  </head>
+  <body>
+    <a href="#observatory-main" class="skip-link">Skip to Observatory Controls</a>
+    <div id="app" class="observatory-root">
+      <canvas
+        id="arda-canvas"
+        aria-label="Interactive 3D Observatory of Arda"
+        tabindex="0"
+      ></canvas>
+      <div id="hotspot-layer" class="hotspot-layer" aria-hidden="false"></div>
+      <div id="ui-overlay" class="ui-overlay"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

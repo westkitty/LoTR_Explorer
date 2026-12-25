@@ -1,0 +1,148 @@
+import { SourceRef } from './types';
+
+export const CANONICAL_SOURCES: Record<string, SourceRef> = {
+  silm_ainulindale: {
+    id: 'silm_ainulindale',
+    work: 'The Silmarillion',
+    section: 'Ainulindalë',
+    note: 'Primary published narrative of the Music of the Ainur and the Vision of Eä.',
+  },
+  silm_valaquenta: {
+    id: 'silm_valaquenta',
+    work: 'The Silmarillion',
+    section: 'Valaquenta',
+    note: 'Account of the Valar, Maiar, and Melkor’s early estrangement.',
+  },
+  silm_ch1_lamps: {
+    id: 'silm_ch1_lamps',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 1 (Of the Beginning of Days)',
+    note: 'Illuin, Ormal, Almaren, and the Spring of Arda before Melkor’s assault.',
+  },
+  silm_ch1_trees: {
+    id: 'silm_ch1_trees',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 1 & Ch. 5',
+    note: 'Telperion, Laurelin, Ezellohar, Tirion (Galathilion), and the Pelóri.',
+  },
+  silm_ch3_cuivienen: {
+    id: 'silm_ch3_cuivienen',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 3',
+    note: 'Awakening of the Quendi at Cuiviénen and the Great Journey.',
+  },
+  silm_ch8_darkening: {
+    id: 'silm_ch8_darkening',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 8–9',
+    note: 'Darkening of Valinor, Ungoliant, and the Flight of the Noldor.',
+  },
+  silm_ch10_doriath: {
+    id: 'silm_ch10_doriath',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 10 & Ch. 14',
+    note: 'Thingol, Melian, Menegroth, and the Girdle of Melian.',
+  },
+  silm_ch14_beleriand: {
+    id: 'silm_ch14_beleriand',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 14 (Of Beleriand and its Realms)',
+    note: 'Geographical structure of Beleriand: Hithlum, Dorthonion, Sirion, Ossiriand, Falas.',
+  },
+  silm_ch15_gondolin: {
+    id: 'silm_ch15_gondolin',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 15 & Ch. 23',
+    note: 'Turgon, Tumladen, the Encircling Mountains, and the Fall of Gondolin.',
+  },
+  silm_ch18_22_wars: {
+    id: 'silm_ch18_22_wars',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 18–22',
+    note: 'Dagor Bragollach, Nirnaeth Arnoediad, Nargothrond, and the Ruin of Doriath.',
+  },
+  silm_ch24_wrath: {
+    id: 'silm_ch24_wrath',
+    work: 'The Silmarillion',
+    section: 'Quenta Silmarillion, Ch. 24 (Of the Voyage of Eärendil and the War of Wrath)',
+    note: 'Breaking of Thangorodrim and the drowning of Beleriand.',
+  },
+  silm_akallabeth: {
+    id: 'silm_akallabeth',
+    work: 'The Silmarillion',
+    section: 'Akallabêth',
+    note: 'Rise and Downfall of Númenor, Meneltarma, Nimloth, and the Changing of the World.',
+  },
+  silm_rings: {
+    id: 'silm_rings',
+    work: 'The Silmarillion',
+    section: 'Of the Rings of Power and the Third Age',
+    note: 'Eregion, Celebrimbor, the Three, Seven, Nine, One Ring, Last Alliance, and Third Age.',
+  },
+  lotr_fellowship: {
+    id: 'lotr_fellowship',
+    work: 'The Lord of the Rings',
+    section: 'The Fellowship of the Ring (Bk I–II)',
+    note: 'The Shire, Rivendell, Khazad-dûm / Moria, Lothlórien, and the Council of Elrond.',
+  },
+  lotr_two_towers: {
+    id: 'lotr_two_towers',
+    work: 'The Lord of the Rings',
+    section: 'The Two Towers (Bk III–IV)',
+    note: 'Rohan, Isengard, Minas Morgul, and Mordor.',
+  },
+  lotr_return: {
+    id: 'lotr_return',
+    work: 'The Lord of the Rings',
+    section: 'The Return of the King (Bk V–VI)',
+    note: 'Minas Tirith, the White Tree sapling on Mindolluin, Scouring of the Shire, Grey Havens.',
+  },
+  lotr_appendix_a: {
+    id: 'lotr_appendix_a',
+    work: 'The Lord of the Rings',
+    section: 'Appendix A (Annals of the Kings and Rulers)',
+    note: 'Númenórean kings, Arnor & Gondor, Durin’s Folk, and Rohan.',
+  },
+  lotr_appendix_b: {
+    id: 'lotr_appendix_b',
+    work: 'The Lord of the Rings',
+    section: 'Appendix B (The Tale of Years)',
+    note: 'Chronology of the Second, Third, and early Fourth Ages.',
+  },
+  hobbit_erebor: {
+    id: 'hobbit_erebor',
+    work: 'The Hobbit',
+    section: 'Ch. 1, 10–19',
+    note: 'Shire, Mirkwood, Lake-town, Dale, and the Lonely Mountain (Erebor).',
+  },
+  ut_numenor: {
+    id: 'ut_numenor',
+    work: 'Unfinished Tales',
+    section: 'Part Two: The Second Age (Description of Númenor; Aldarion and Erendis)',
+    note: 'Detailed geography, provinces, harbors, and maritime culture of Númenor.',
+  },
+  ut_galadriel_celeborn: {
+    id: 'ut_galadriel_celeborn',
+    work: 'Unfinished Tales',
+    section: 'The History of Galadriel and Celeborn',
+    note: 'Eregion, Lothlórien, and variant accounts of the Second Age.',
+  },
+  home_morgoth_ring: {
+    id: 'home_morgoth_ring',
+    work: 'The History of Middle-earth, Vol. X',
+    section: 'Morgoth’s Ring (Myths Transformed)',
+    note: 'Late cosmological revisions (round-world vs. flat-world Arda) left unresolved by Tolkien.',
+  },
+  home_peoples: {
+    id: 'home_peoples',
+    work: 'The History of Middle-earth, Vol. XII',
+    section: 'The Peoples of Middle-earth',
+    note: 'Círdan, the Istari, and late Fourth Age/Dwarven notes.',
+  },
+  nature_me: {
+    id: 'nature_me',
+    work: 'The Nature of Middle-earth',
+    section: 'Part One & Part Three (Time, Ageing, and the Geography of Beleriand/Númenor)',
+    note: 'Valian Year conversions and late notes on Númenórean life and Elvish aging.',
+  },
+};

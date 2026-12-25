@@ -1,0 +1,24 @@
+{
+  "name": "arda-the-world-that-was",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ARDA — The World That Was: Interactive Three.js Historical Observatory of Tolkien's Legendarium",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build && cp dist/index.html arda_the_world_that_was.html",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "typescript": "5.7.2",
+    "vite": "5.4.11",
+    "vite-plugin-singlefile": "2.0.3",
+    "vitest": "2.1.8"
+  }
+}
