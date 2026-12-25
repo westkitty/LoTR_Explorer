@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EntityEpochState } from '../data/types';
+import { getBarkTexture, getGroundTexture, getStoneTexture } from './ProceduralTextures';
 
 export interface BuiltSettlementArchitecture {
   group: THREE.Group;
@@ -12,12 +13,14 @@ function makeMat(
   roughness = 0.72,
   metalness = 0.08,
   emissive?: string,
-  emissiveIntensity = 0
+  emissiveIntensity = 0,
+  map?: THREE.Texture
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     color,
     roughness,
     metalness,
+    map: map ?? null,
     emissive: emissive ? new THREE.Color(emissive) : new THREE.Color('#000000'),
     emissiveIntensity,
   });
@@ -57,8 +60,9 @@ export function buildSettlementArchitecture(
 
   if (settlementKey === 'khazad_dum') {
     // Twenty-first Hall (Seventh Level): octagonal beveled pillars, vaulted arch ribs, Chamber of Mazarbul portal, chasm bridge
-    const stoneMat = makeMat(isRuined ? '#2c3038' : '#585c66', 0.85, 0.12);
-    const floorMat = makeMat(isRuined ? '#1b1e24' : '#3a3e47', 0.9);
+    const stoneTex = getStoneTexture();
+    const stoneMat = makeMat(isRuined ? '#2c3038' : '#585c66', 0.85, 0.12, undefined, 0, stoneTex);
+    const floorMat = makeMat(isRuined ? '#1b1e24' : '#3a3e47', 0.9, 0.08, undefined, 0, stoneTex);
     const goldTrim = makeMat(
       isRuined ? '#3b352c' : '#d4a44a',
       0.4,
@@ -115,6 +119,20 @@ export function buildSettlementArchitecture(
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 11), stoneMat);
     bridge.position.set(0, 0.1, -26);
     group.add(bridge);
+
+    // Pale vertical shaft of daylight/silence in abandoned Moria
+    if (isRuined) {
+      const shaftMat = new THREE.MeshBasicMaterial({
+        color: '#94a3b8',
+        transparent: true,
+        opacity: 0.09,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 4.2, 16, 12, 1, true), shaftMat);
+      shaft.position.set(2, 8, -4);
+      group.add(shaft);
+    }
     return { group, waypoints };
   }
 
@@ -151,8 +169,8 @@ export function buildSettlementArchitecture(
 
   if (settlementKey === 'gondolin') {
     // Hidden Elven city on Amon Gwareth inside Tumladen, ringed by Echoriath with hidden ravine
-    const marbleMat = makeMat(isRuined ? '#4b4e54' : '#e8edf2', 0.55, 0.1);
-    const spireMat = makeMat(isRuined ? '#33363b' : '#cbd5e1', 0.45, 0.25);
+    const marbleMat = makeMat(isRuined ? '#4b4e54' : '#e8edf2', 0.55, 0.1, undefined, 0, getStoneTexture());
+    const spireMat = makeMat(isRuined ? '#33363b' : '#cbd5e1', 0.45, 0.25, undefined, 0, getStoneTexture());
     const mountainMat = makeMat('#475569', 0.92);
 
     const floor = new THREE.Mesh(new THREE.CircleGeometry(23, 32), makeMat(isRuined ? '#2b2d2f' : '#3a5f40', 0.9));
@@ -258,7 +276,7 @@ export function buildSettlementArchitecture(
       return { group, waypoints };
     }
 
-    const stoneMat = makeMat(isCorrupted ? '#3b3736' : '#e5dec9', 0.65);
+    const stoneMat = makeMat(isCorrupted ? '#3b3736' : '#e5dec9', 0.65, 0.08, undefined, 0, getStoneTexture());
     const domeMat = makeMat(isCorrupted ? '#7f1d1d' : '#d4a44a', 0.4, 0.5);
 
     // 5-pointed star landmass (Forostar, Andustar, Hyarnustar, Hyarrostar, Orrostar)
@@ -307,8 +325,15 @@ export function buildSettlementArchitecture(
 
   if (settlementKey === 'minas_tirith') {
     // Seven concentric ascending white stone tiers + keel-shaped rock bastion + White Tower + White Tree
-    const whiteStone = makeMat('#e6e4dc', 0.62);
-    const rockMat = makeMat('#64748b', 0.88);
+    const stoneTex = getStoneTexture();
+    const whiteStone = makeMat('#e6e4dc', 0.62, 0.08, undefined, 0, stoneTex);
+    const rockMat = makeMat('#64748b', 0.88, 0.05, undefined, 0, stoneTex);
+
+    // Pelennor plain base
+    const pelennor = new THREE.Mesh(new THREE.CircleGeometry(32, 32), makeMat('#3a5534', 0.92, 0.02, undefined, 0, getGroundTexture()));
+    pelennor.rotation.x = -Math.PI / 2;
+    pelennor.receiveShadow = true;
+    group.add(pelennor);
 
     // Mount Mindolluin backdrop behind western wall
     const mindolluin = new THREE.Mesh(new THREE.ConeGeometry(16, 26, 8), rockMat);
@@ -334,6 +359,14 @@ export function buildSettlementArchitecture(
     const ecthelionTower = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.45, 10.5, 10), whiteStone);
     ecthelionTower.position.set(-1.5, 18.2, -1.0);
     group.add(ecthelionTower);
+
+    // Subtle warm watchfire / beacon accents along tiers
+    const brazierMat = makeMat('#fbbf24', 0.4, 0.2, '#f59e0b', 0.8);
+    for (let t = 0; t < 4; t++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), brazierMat);
+      b.position.set(14.5 - t * 2.2, 2.2 + t * 1.85, (t % 2 === 0 ? 1 : -1) * 2.2);
+      group.add(b);
+    }
 
     // White Tree in Court of the Fountain
     const treeTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 2.6, 7), makeMat('#cbd5e1', 0.5));
@@ -367,7 +400,7 @@ export function buildSettlementArchitecture(
     bridge.position.set(-4, 0.4, 9);
     group.add(bridge);
 
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 4.5, 8), makeMat('#5c4033', 0.85));
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 4.5, 8), makeMat('#5c4033', 0.85, 0.02, undefined, 0, getBarkTexture()));
     trunk.position.set(7, 2.2, 6);
     const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 1), makeMat('#4a8f3d', 0.75));
     leaves.position.set(7, 5.0, 6);

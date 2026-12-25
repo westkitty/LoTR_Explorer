@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getBarkTexture, getGroundTexture } from './ProceduralTextures';
 
 export interface TwoTreesHandle {
   group: THREE.Group;
@@ -19,6 +20,7 @@ function buildBranchingTree(opts: {
   const root = new THREE.Group();
   const trunkMat = new THREE.MeshStandardMaterial({
     color: opts.trunkColor,
+    map: getBarkTexture(),
     roughness: 0.65,
     metalness: 0.1,
   });
@@ -82,6 +84,7 @@ export function createTwoTrees(darkened = false): TwoTreesHandle {
   const moundGeo = new THREE.SphereGeometry(14, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.42);
   const moundMat = new THREE.MeshStandardMaterial({
     color: darkened ? '#1b211d' : '#2e5735',
+    map: getGroundTexture(),
     roughness: 0.9,
   });
   const mound = new THREE.Mesh(moundGeo, moundMat);

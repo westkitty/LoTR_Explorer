@@ -188,6 +188,7 @@ const PRESETS: Record<ChronologyEntry['atmospherePreset'], AtmospherePalette> = 
 export class AtmosphereSystem {
   public readonly group = new THREE.Group();
   public readonly sunLight: THREE.DirectionalLight;
+  public readonly rimLight: THREE.DirectionalLight;
   public readonly hemiLight: THREE.HemisphereLight;
   private skyMesh: THREE.Mesh;
   private skyUniforms: {
@@ -219,6 +220,10 @@ export class AtmosphereSystem {
 
     this.hemiLight = new THREE.HemisphereLight('#cbd5e1', '#2f3829', 0.78);
     this.group.add(this.hemiLight);
+
+    this.rimLight = new THREE.DirectionalLight('#93c5fd', 0.38);
+    this.rimLight.position.set(-55, 36, -48);
+    this.group.add(this.rimLight);
 
     this.skyUniforms = {
       uZenith: { value: new THREE.Color('#1e3a5f') },
@@ -290,6 +295,8 @@ export class AtmosphereSystem {
 
     this.sunLight.color.copy(p.sunColor);
     this.sunLight.intensity = p.sunIntensity;
+    this.rimLight.color.copy(p.hemiSky);
+    this.rimLight.intensity = p.sunIntensity * 0.24;
     this.hemiLight.color.copy(p.hemiSky);
     this.hemiLight.groundColor.copy(p.hemiGround);
     this.hemiLight.intensity = p.hemiIntensity;

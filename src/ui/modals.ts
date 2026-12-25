@@ -260,14 +260,14 @@ export function renderModalContent(
   if (kind === 'journal') {
     const j = state.journal;
     const summary = document.createElement('div');
-    summary.className = 'grid-cards';
+    summary.className = 'stat-strip';
     summary.innerHTML = `
-      <div class="card-item"><strong>Epochs Witnessed</strong><span>${j.visitedEpochs.length} / 14</span></div>
-      <div class="card-item"><strong>Locations Explored</strong><span>${j.visitedEntities.length} / ${ENTITIES.length}</span></div>
-      <div class="card-item"><strong>Artifacts Inspected</strong><span>${j.inspectedArtifacts.length} / ${ARTIFACTS.length}</span></div>
-      <div class="card-item"><strong>Palimpsest Comparisons</strong><span>${j.completedComparisons.length}</span></div>
-      <div class="card-item"><strong>Signature Discoveries</strong><span>${j.completedDiscoveries.length} / 12</span></div>
-      <div class="card-item"><strong>Lineages Traversed</strong><span>${j.traversedLineages.length}</span></div>
+      <div class="stat-cell"><span class="stat-value">${j.visitedEpochs.length} / 14</span><span class="panel-sub">Epochs Witnessed</span></div>
+      <div class="stat-cell"><span class="stat-value">${j.visitedEntities.length} / ${ENTITIES.length}</span><span class="panel-sub">Locations Explored</span></div>
+      <div class="stat-cell"><span class="stat-value">${j.inspectedArtifacts.length} / ${ARTIFACTS.length}</span><span class="panel-sub">Artifacts Inspected</span></div>
+      <div class="stat-cell"><span class="stat-value">${j.completedComparisons.length}</span><span class="panel-sub">Palimpsest Comparisons</span></div>
+      <div class="stat-cell"><span class="stat-value">${j.completedDiscoveries.length} / 12</span><span class="panel-sub">Signature Discoveries</span></div>
+      <div class="stat-cell"><span class="stat-value">${j.traversedLineages.length}</span><span class="panel-sub">Lineages Traversed</span></div>
     `;
     card.appendChild(summary);
 

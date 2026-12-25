@@ -202,8 +202,22 @@ async function runQA() {
     return window.__ARDA_QA__.getDiagnostics();
   });
 
+  // Inspector collapse/expand & Mobile 375px responsive audit
+  await page.click('[data-testid="btn-toggle-inspector"]');
+  await page.waitForTimeout(200);
+  await page.click('[data-testid="btn-toggle-inspector"]');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.click('[data-testid="btn-atlas"]');
+  await page.waitForTimeout(500);
+  const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > 375);
+  if (mobileOverflow) {
+    throw new Error('Horizontal overflow detected at 375px mobile viewport.');
+  }
+  await snap('14_mobile_375px.png');
+
   const report = {
     offlineVerified: true,
+    mobile375ZeroOverflow: !mobileOverflow,
     bundleBytes: fs.statSync(TARGET_HTML).size,
     khazadInhabitants: khazadInh,
     moriaInhabitants: moriaInh,

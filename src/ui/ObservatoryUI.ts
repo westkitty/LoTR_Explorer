@@ -20,7 +20,9 @@ export class ObservatoryUI {
   private audio: AudioEngine;
   private activeModal: ModalKind = 'none';
   private activeHotspotId: string | null = null;
+  private inspectorCollapsed = false;
   private diagEl: HTMLElement | null = null;
+  private liveAnnouncer: HTMLElement;
 
   constructor(
     root: HTMLElement,
@@ -36,6 +38,11 @@ export class ObservatoryUI {
     this.sceneManager = sceneManager;
     this.engine = engine;
     this.audio = audio;
+
+    this.liveAnnouncer = document.createElement('div');
+    this.liveAnnouncer.className = 'sr-only';
+    this.liveAnnouncer.setAttribute('aria-live', 'polite');
+    document.body.appendChild(this.liveAnnouncer);
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.activeModal !== 'none') {
@@ -99,6 +106,12 @@ export class ObservatoryUI {
     addBtn('Cosmology', () => this.store.setScale('cosmological'), state.scale === 'cosmological' ? 'btn btn-active' : 'btn', 'btn-cosmology');
     addBtn('Discoveries & Journeys', () => { this.activeModal = 'discoveries'; this.render(); }, 'btn btn-primary', 'btn-discoveries');
     addBtn('Lineages & Rings', () => { this.activeModal = 'lineage'; this.render(); }, 'btn', 'btn-lineage');
+
+    const div = document.createElement('span');
+    div.className = 'toolbar-divider';
+    div.setAttribute('aria-hidden', 'true');
+    actions.appendChild(div);
+
     addBtn('Lost Archive', () => { this.activeModal = 'archive'; this.render(); }, 'btn', 'btn-archive');
     addBtn('Journal', () => { this.activeModal = 'journal'; this.render(); }, 'btn', 'btn-journal');
     addBtn(state.paused ? 'Resume' : 'Pause', () => this.store.togglePause(), 'btn', 'btn-pause');
@@ -109,6 +122,8 @@ export class ObservatoryUI {
       'btn-migraine'
     );
     addBtn('Settings', () => { this.activeModal = 'settings'; this.render(); }, 'btn', 'btn-settings');
+
+    this.liveAnnouncer.textContent = `${epoch.title}, ${epoch.dateLabel}, ${state.scale} scale`;
 
     if (state.settings.showDiagnostics) {
       const diag = document.createElement('div');
@@ -263,6 +278,7 @@ export class ObservatoryUI {
     if (state.palimpsest.enabled) {
       const sel = document.createElement('select');
       sel.className = 'btn';
+      sel.setAttribute('aria-label', 'Compare historical epoch');
       sel.dataset.testid = 'select-palimpsest-epoch';
       for (const ep of EPOCHS) {
         if (ep.epochId === state.epochId) continue;
@@ -315,6 +331,7 @@ export class ObservatoryUI {
 
       const revSel = document.createElement('select');
       revSel.className = 'btn';
+      revSel.setAttribute('aria-label', 'Select cartographic revelation');
       revSel.dataset.testid = 'select-revelation';
       const defOpt = document.createElement('option');
       defOpt.value = '';
@@ -344,7 +361,7 @@ export class ObservatoryUI {
       const pill = document.createElement('button');
       pill.className = `epoch-pill ${ep.epochId === state.epochId ? 'is-current' : ''} ${ep.catastrophe ? 'is-catastrophe' : ''}`;
       pill.dataset.epochId = ep.epochId;
-      pill.innerHTML = `<div>${ep.title}</div><div style="font-size:0.68rem;opacity:0.75">${ep.dateLabel}</div>`;
+      pill.innerHTML = `<div class="epoch-title">${ep.title}</div><div style="font-size:0.68rem;opacity:0.8">${ep.dateLabel}</div>`;
       pill.onclick = () => {
         this.audio.unlock();
         this.audio.playUiClick(500);
@@ -392,8 +409,25 @@ export class ObservatoryUI {
     const state = this.store.getState();
     const epoch = this.store.getCurrentEpoch();
     const panel = document.createElement('aside');
-    panel.className = 'side-panel';
+    panel.className = `side-panel ${this.inspectorCollapsed ? 'is-collapsed' : ''}`;
     panel.setAttribute('aria-label', 'Historical Inspector');
+
+    const headerRow = document.createElement('div');
+    headerRow.className = 'panel-header-row';
+    const collapseBtn = document.createElement('button');
+    collapseBtn.className = 'btn';
+    collapseBtn.dataset.testid = 'btn-toggle-inspector';
+    collapseBtn.textContent = this.inspectorCollapsed ? 'Expand Inspector' : 'Collapse';
+    collapseBtn.setAttribute('aria-expanded', String(!this.inspectorCollapsed));
+    collapseBtn.onclick = () => {
+      this.inspectorCollapsed = !this.inspectorCollapsed;
+      this.render();
+    };
+    if (this.inspectorCollapsed) {
+      headerRow.appendChild(collapseBtn);
+      panel.appendChild(headerRow);
+      return panel;
+    }
 
     if (state.scale === 'artifact' && state.selectedArtifactId) {
       const art = ARTIFACT_MAP[state.selectedArtifactId];
@@ -404,8 +438,9 @@ export class ObservatoryUI {
         <h2 class="panel-heading">${art.name}</h2>
         <p class="panel-sub">${art.subtitle}</p>
         <p class="panel-body">${art.summary}</p>
-        ${activeHs ? `<div class="card-item"><strong>Hotspot: ${activeHs.label}</strong><p class="panel-body">${activeHs.detail}</p></div>` : ''}
+        ${activeHs ? `<hr class="editorial-divider" /><h3 class="panel-heading" style="font-size:0.94rem;">Hotspot: ${activeHs.label}</h3><p class="panel-body">${activeHs.detail}</p>` : ''}
       `;
+      panel.prepend(collapseBtn);
       const row = document.createElement('div');
       row.className = 'toolbar-actions';
       row.style.marginTop = '10px';
@@ -441,6 +476,7 @@ export class ObservatoryUI {
         <p class="panel-sub">Sources: ${srcNames}</p>
         <p class="panel-sub">Note: ${ent.uncertaintyNote}</p>
       `;
+      panel.prepend(collapseBtn);
 
       const row = document.createElement('div');
       row.className = 'toolbar-actions';
@@ -496,6 +532,7 @@ export class ObservatoryUI {
       ${epoch.uncertaintyNote ? `<p class="panel-sub">Canonical Note: ${epoch.uncertaintyNote}</p>` : ''}
       <p class="panel-sub">Click any marker on the map to inspect a realm, enter a settlement, or compare historical states.</p>
     `;
+    panel.prepend(collapseBtn);
     return panel;
   }
 

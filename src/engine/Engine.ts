@@ -29,10 +29,10 @@ export function disposeObjectTree(root: THREE.Object3D): void {
 
 function disposeMaterial(mat: THREE.Material): void {
   const std = mat as THREE.MeshStandardMaterial;
-  if (std.map) std.map.dispose();
-  if (std.normalMap) std.normalMap.dispose();
-  if (std.roughnessMap) std.roughnessMap.dispose();
-  if (std.emissiveMap) std.emissiveMap.dispose();
+  if (std.map && !std.map.userData?.shared) std.map.dispose();
+  if (std.normalMap && !std.normalMap.userData?.shared) std.normalMap.dispose();
+  if (std.roughnessMap && !std.roughnessMap.userData?.shared) std.roughnessMap.dispose();
+  if (std.emissiveMap && !std.emissiveMap.userData?.shared) std.emissiveMap.dispose();
   mat.dispose();
 }
 
