@@ -3,7 +3,6 @@ import fs from 'fs';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
-// Try resolving playwright from global or local node_modules
 let chromium;
 try {
   ({ chromium } = require('playwright'));
@@ -15,6 +14,32 @@ const TARGET_HTML = path.resolve('/Users/andrew/lotr/arda_the_world_that_was.htm
 const SHOT_DIR = path.resolve('/Users/andrew/lotr/validation/screenshots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
+async function ensureTimelineOpen(page) {
+  const open = await page.locator('.timeline-tray').count();
+  if (open === 0) {
+    await page.click('[data-testid="btn-toggle-timeline"]');
+    await page.waitForSelector('.timeline-tray');
+  }
+}
+
+async function openMenuItem(page, testId) {
+  const visible = await page.locator(`[data-testid="${testId}"]`).isVisible().catch(() => false);
+  if (!visible) {
+    await page.click('[data-testid="tab-menu"]');
+    await page.waitForSelector(`[data-testid="${testId}"]`);
+  }
+  await page.click(`[data-testid="${testId}"]`);
+}
+
+async function openLayerItem(page, testId) {
+  const visible = await page.locator(`[data-testid="${testId}"]`).isVisible().catch(() => false);
+  if (!visible) {
+    await page.click('[data-testid="tab-layers"]');
+    await page.waitForSelector(`[data-testid="${testId}"]`);
+  }
+  await page.click(`[data-testid="${testId}"]`);
+}
+
 async function runQA() {
   const browser = await chromium.launch({
     headless: true,
@@ -23,8 +48,6 @@ async function runQA() {
   });
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-  const snap = (name) => page.screenshot({ path: path.join(SHOT_DIR, name), animations: 'disabled', timeout: 60000 });
-  // Offline verification: block all external http/https requests
   await context.route('**/*', (route) => {
     const url = route.request().url();
     if (url.startsWith('file://') || url.startsWith('data:') || url.startsWith('blob:')) {
@@ -34,6 +57,7 @@ async function runQA() {
   });
 
   const page = await context.newPage();
+  const snap = (name) => page.screenshot({ path: path.join(SHOT_DIR, name), animations: 'disabled', timeout: 60000 });
   const consoleErrors = [];
   const pageErrors = [];
   page.on('console', (msg) => {
@@ -45,15 +69,18 @@ async function runQA() {
   await page.waitForSelector('#arda-canvas');
   await page.waitForTimeout(700);
 
-  // Screenshot 1: Ch 0 Music of the Ainur
+  // Screenshot 1: Ch 0 Music of the Ainur (minimal HUD)
   await snap('01_music_ainur.png');
 
-  // Enter World Observatory -> Valinor / Years of the Trees
+  // Enter World Observatory -> Valinor / Years of the Trees (resting clean HUD)
   await page.click('[data-testid="btn-enter-observatory"]');
   await page.waitForTimeout(700);
   await snap('02_world_atlas_trees.png');
 
-  // Scenario 1-6: Advance from Beleriand High -> Beleriand Sunken -> Archive -> Restore
+  // Open Timeline Tray for epoch switching
+  await ensureTimelineOpen(page);
+
+  // Beleriand High -> Beleriand Sunken -> Archive -> Restore
   await page.click('[data-epoch-id="beleriand_high"]');
   await page.waitForTimeout(500);
   const belHighActive = await page.evaluate(() => window.__ARDA_QA__.getActiveEntities());
@@ -63,32 +90,31 @@ async function runQA() {
   const belSunkenActive = await page.evaluate(() => window.__ARDA_QA__.getActiveEntities());
   const belSunkenLost = await page.evaluate(() => window.__ARDA_QA__.getLostEntities());
 
-  // Verify Gondolin is active in beleriand_high, absent from active & present in lost in beleriand_sunken
   if (!belHighActive.includes('gondolin') || belSunkenActive.includes('gondolin') || !belSunkenLost.includes('gondolin')) {
     throw new Error('Beleriand catastrophe invariant failed at runtime.');
   }
 
-  // Open Lost Archive modal and reconstruct Gondolin
-  await page.click('[data-testid="btn-archive"]');
+  await openMenuItem(page, 'btn-archive');
   await page.waitForTimeout(300);
   await snap('03_lost_archive.png');
   await page.keyboard.press('Escape');
 
-  // Return to Beleriand High & enter Gondolin + Sightline Probe
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="beleriand_high"]');
   await page.waitForTimeout(400);
   await page.click('[data-entity-id="gondolin"]');
-  await page.waitForTimeout(300);
+  await page.waitForSelector('[data-testid="btn-enter-settlement"]');
   await page.click('[data-testid="btn-enter-settlement"]');
   await page.waitForTimeout(600);
   await page.click('[data-testid="btn-sightline-probe"]');
   await page.waitForTimeout(400);
   await snap('04_gondolin_sightline.png');
 
-  // Scenario 7-8: Two Trees Living vs Darkened & White Tree Artifact + Lineage
+  // Two Trees Living vs Darkened & White Tree Lineage
   await page.click('[data-testid="btn-exit-settlement"]');
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="trees_bloom"]');
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1000);
   await page.waitForSelector('[data-entity-id="ezellohar"]');
   await page.locator('[data-entity-id="ezellohar"]').evaluate((el) => el.click());
   await page.waitForSelector('[data-testid="btn-enter-settlement"]');
@@ -96,20 +122,21 @@ async function runQA() {
   await page.waitForTimeout(600);
   await snap('05_two_trees_living.png');
 
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="trees_darkened"]');
   await page.waitForTimeout(600);
   await snap('06_two_trees_darkened.png');
 
-  // White Tree Artifact Inspection & Lineage
-  await page.click('[data-testid="btn-lineage"]');
+  await openMenuItem(page, 'btn-lineage');
   await page.waitForTimeout(400);
   await snap('07_white_tree_lineage.png');
   await page.keyboard.press('Escape');
 
-  // Scenario 9-10: Khazad-dum vs Moria Palimpsest + 0 inhabitants in Moria
-  await page.click('[data-testid="btn-atlas"]');
+  // Khazad-dum vs Moria Palimpsest + 0 inhabitants in Moria
+  await openLayerItem(page, 'btn-atlas');
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="numenor_zenith"]');
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1000);
   await page.waitForSelector('[data-entity-id="khazad_dum"]');
   await page.locator('[data-entity-id="khazad_dum"]').evaluate((el) => el.click());
   await page.waitForSelector('[data-testid="btn-enter-settlement"]');
@@ -118,18 +145,22 @@ async function runQA() {
   const khazadInh = await page.evaluate(() => window.__ARDA_QA__.getInhabitantCount());
   await snap('08_khazad_dum.png');
 
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="war_of_the_ring"]');
   await page.waitForTimeout(500);
   const moriaInh = await page.evaluate(() => window.__ARDA_QA__.getInhabitantCount());
   if (khazadInh <= 0 || moriaInh !== 0) {
     throw new Error(`Inhabitant invariant failed: Khazad=${khazadInh}, Moria=${moriaInh}`);
   }
-  await page.click('[data-testid="btn-palimpsest-toggle"]');
+  await openLayerItem(page, 'btn-palimpsest-toggle');
   await page.waitForTimeout(400);
   await snap('09_moria_palimpsest.png');
 
-  // Scenario 11-12: Numenor Zenith (5-pointed star) vs Downfall + Atlas agreement
+  // Numenor 5-pointed star & Downfall
+  await page.click('[data-testid="tab-inspector"]');
+  await page.waitForSelector('[data-testid="btn-exit-settlement"]');
   await page.click('[data-testid="btn-exit-settlement"]');
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="numenor_zenith"]');
   await page.waitForTimeout(900);
   await page.waitForSelector('[data-entity-id="numenor_armenelos"]');
@@ -140,6 +171,7 @@ async function runQA() {
   await snap('11_numenor_star.png');
 
   await page.click('[data-testid="btn-exit-settlement"]');
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="numenor_downfall"]');
   await page.waitForTimeout(400);
   const numDownfallActive = await page.evaluate(() => window.__ARDA_QA__.getActiveEntities());
@@ -149,8 +181,11 @@ async function runQA() {
 
   // Living Atlas layers & Cartographic Revelation + Minas Tirith 7 tiers
   await page.click('[data-epoch-id="war_of_the_ring"]');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(500);
+  await page.click('[data-testid="tab-layers"]');
+  await page.waitForSelector('[data-testid="select-revelation"]');
   await page.selectOption('[data-testid="select-revelation"]', 'rev_mindolluin_keel');
+  await page.click('[data-testid="tab-layers"]'); // collapse drawer so map is wide open
   await page.waitForTimeout(400);
   await snap('12_living_atlas_layers.png');
   await page.click('text=Reveal Earlier Layer');
@@ -158,14 +193,16 @@ async function runQA() {
   await snap('13_minas_tirith_seven_tiers.png');
   await page.click('[data-testid="btn-exit-settlement"]');
 
-  // Scenario 13-16: Quality Tier & Migraine Mode
-  await page.click('[data-testid="btn-migraine"]');
-  await page.waitForTimeout(300);
+  // Migraine Mode toggle
+  await openMenuItem(page, 'btn-migraine');
+  await page.waitForTimeout(250);
   const migraineOn = await page.evaluate(() => window.__ARDA_QA__.getState().settings.migraineMode);
   if (!migraineOn) throw new Error('Migraine Mode failed to toggle ON.');
   await page.click('[data-testid="btn-migraine"]');
+  await page.keyboard.press('Escape');
 
-  // Scenario 19-20: Rapid epoch switching stress test & geometry leak check
+  // Rapid epoch switching stress test
+  await ensureTimelineOpen(page);
   const epochsToCycle = [
     'lamps_lit', 'lamps_fallen', 'trees_bloom', 'trees_darkened',
     'beleriand_high', 'beleriand_sunken', 'numenor_zenith', 'numenor_downfall',
@@ -173,41 +210,40 @@ async function runQA() {
   ];
   for (const ep of epochsToCycle) {
     await page.click(`[data-epoch-id="${ep}"]`);
-    await page.waitForTimeout(90);
+    await page.waitForTimeout(80);
   }
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   const diagAfterCycle = await page.evaluate(() => window.__ARDA_QA__.getDiagnostics());
 
-  // Scenario 21-22: Enter & Exit Guided Journey
-  await page.click('[data-testid="btn-discoveries"]');
+  // Enter & Exit Guided Journey
+  await openMenuItem(page, 'btn-discoveries');
   await page.waitForTimeout(300);
   await page.click('text=Begin Guided Journey');
   await page.waitForTimeout(500);
   await page.click('[data-testid="btn-exit-journey"]');
   await page.waitForTimeout(400);
 
-  // Final Grey Havens screenshot
+  // Grey Havens
+  await ensureTimelineOpen(page);
   await page.click('[data-epoch-id="fourth_age_havens"]');
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1000);
   await page.waitForSelector('[data-entity-id="grey_havens"]');
   await page.locator('[data-entity-id="grey_havens"]').evaluate((el) => el.click());
   await page.waitForSelector('[data-testid="btn-enter-settlement"]');
   await page.click('[data-testid="btn-enter-settlement"]');
   await page.waitForTimeout(600);
+  await page.keyboard.press('Escape'); // close drawer so Grey Havens is unobstructed
   await snap('10_grey_havens_departure.png');
 
-  // Measure performance over 1 second
   const perf = await page.evaluate(async () => {
     await new Promise((r) => setTimeout(r, 1100));
     return window.__ARDA_QA__.getDiagnostics();
   });
 
-  // Inspector collapse/expand & Mobile 375px responsive audit
-  await page.click('[data-testid="btn-toggle-inspector"]');
-  await page.waitForTimeout(200);
-  await page.click('[data-testid="btn-toggle-inspector"]');
+  // Mobile 375x812 responsive audit (resting minimal HUD)
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.click('[data-testid="btn-atlas"]');
+  await openLayerItem(page, 'btn-atlas');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > 375);
   if (mobileOverflow) {

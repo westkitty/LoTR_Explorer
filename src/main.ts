@@ -38,6 +38,7 @@ function bootstrap(): void {
     if (changedKeys.includes('epochId')) {
       audio.playEpochSoundscape(state.epochId);
     }
+    ui.openInspectorIfRelevant(changedKeys);
     ui.render();
   });
 
