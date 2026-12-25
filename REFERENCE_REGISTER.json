@@ -1,0 +1,64 @@
+{
+  "references": [
+    {
+      "id": "ref_silmarillion_beleriand",
+      "title": "The Silmarillion — Of Beleriand and its Realms & War of Wrath",
+      "creator": "J.R.R. Tolkien / Christopher Tolkien",
+      "sourceUrl": "https://tolkiengateway.net/wiki/Beleriand",
+      "retrievalDate": "2026-12-25",
+      "authorityClassification": "1. Authoritative primary source",
+      "relevantPeriod": "First Age",
+      "relevantLocations": ["beleriand", "gondolin", "doriath", "himring", "ossiriand"],
+      "licenseStatus": "Copyrighted text; factual geographical relationships used for original procedural reconstruction",
+      "usageRestrictions": "No verbatim copyrighted passages or raster map scans redistributed",
+      "associatedEntities": ["gondolin", "doriath", "nargothrond", "himring", "ossiriand"],
+      "extractedFindings": "Sirion, Gelion, Narog, Teiglin rivers; Ered Wethrin, Echoriath, Ered Gorgoroth; Tol Fuin & Himling survival.",
+      "implementationStatus": "implemented"
+    },
+    {
+      "id": "ref_ut_numenor",
+      "title": "Unfinished Tales — A Description of the Island of Númenor",
+      "creator": "J.R.R. Tolkien / Christopher Tolkien",
+      "sourceUrl": "https://tolkiengateway.net/wiki/N%C3%BAmenor",
+      "retrievalDate": "2026-12-25",
+      "authorityClassification": "1. Authoritative primary source",
+      "relevantPeriod": "Second Age",
+      "relevantLocations": ["numenor_armenelos"],
+      "licenseStatus": "Copyrighted text; geographical structure used for original procedural geometry",
+      "usageRestrictions": "Reference only; no text/scan reproduction",
+      "associatedEntities": ["numenor_armenelos", "pelargir"],
+      "extractedFindings": "Five-pointed star pentangle (Forostar, Andustar, Hyarnustar, Hyarrostar, Orrostar), Mittalmar, Meneltarma, Firth of Rómenna, Forostar star-tower.",
+      "implementationStatus": "implemented"
+    },
+    {
+      "id": "ref_fonstad_atlas",
+      "title": "The Atlas of Middle-earth",
+      "creator": "Karen Wynn Fonstad",
+      "sourceUrl": "https://tolkiengateway.net/wiki/The_Atlas_of_Middle-earth",
+      "retrievalDate": "2026-12-25",
+      "authorityClassification": "3. Scholarly or carefully researched interpretation",
+      "relevantPeriod": "First–Third Ages",
+      "relevantLocations": ["ossiriand", "lindon", "himring", "minas_tirith", "khazad_dum"],
+      "licenseStatus": "Copyrighted scholarly work; overlay methodology referenced only",
+      "usageRestrictions": "Reference only; no map scans or illustrations reproduced",
+      "associatedEntities": ["ossiriand", "lindon", "himring", "minas_tirith", "khazad_dum"],
+      "extractedFindings": "Ered Luin baseline and Tol Fuin / Himling peak alignment between First Age Beleriand and Third Age Eriador.",
+      "implementationStatus": "implemented"
+    },
+    {
+      "id": "ref_lotr_architecture",
+      "title": "The Lord of the Rings — Minas Tirith & Twenty-first Hall Descriptions",
+      "creator": "J.R.R. Tolkien",
+      "sourceUrl": "https://tolkiengateway.net/wiki/Minas_Tirith",
+      "retrievalDate": "2026-12-25",
+      "authorityClassification": "1. Authoritative primary source",
+      "relevantPeriod": "Third Age",
+      "relevantLocations": ["minas_tirith", "khazad_dum", "shire", "arnor"],
+      "licenseStatus": "Copyrighted text; architectural descriptions used for original 3D procedural geometry",
+      "usageRestrictions": "Reference only",
+      "associatedEntities": ["minas_tirith", "khazad_dum", "shire", "arnor"],
+      "extractedFindings": "Minas Tirith 7 concentric tiers + rock keel + Mindolluin; Khazad-dûm 21st Hall pillars + Chamber of Mazarbul; Greenway & Great East Road.",
+      "implementationStatus": "implemented"
+    }
+  ]
+}

@@ -89,7 +89,9 @@ async function runQA() {
   await page.click('[data-testid="btn-exit-settlement"]');
   await page.click('[data-epoch-id="trees_bloom"]');
   await page.waitForTimeout(1100);
-  await page.click('[data-entity-id="ezellohar"]', { force: true });
+  await page.waitForSelector('[data-entity-id="ezellohar"]');
+  await page.locator('[data-entity-id="ezellohar"]').evaluate((el) => el.click());
+  await page.waitForSelector('[data-testid="btn-enter-settlement"]');
   await page.click('[data-testid="btn-enter-settlement"]');
   await page.waitForTimeout(600);
   await snap('05_two_trees_living.png');
@@ -126,7 +128,17 @@ async function runQA() {
   await page.waitForTimeout(400);
   await snap('09_moria_palimpsest.png');
 
-  // Scenario 11-12: Numenor Zenith vs Downfall + Atlas agreement
+  // Scenario 11-12: Numenor Zenith (5-pointed star) vs Downfall + Atlas agreement
+  await page.click('[data-testid="btn-exit-settlement"]');
+  await page.click('[data-epoch-id="numenor_zenith"]');
+  await page.waitForTimeout(900);
+  await page.waitForSelector('[data-entity-id="numenor_armenelos"]');
+  await page.locator('[data-entity-id="numenor_armenelos"]').evaluate((el) => el.click());
+  await page.waitForSelector('[data-testid="btn-enter-settlement"]');
+  await page.click('[data-testid="btn-enter-settlement"]');
+  await page.waitForTimeout(600);
+  await snap('11_numenor_star.png');
+
   await page.click('[data-testid="btn-exit-settlement"]');
   await page.click('[data-epoch-id="numenor_downfall"]');
   await page.waitForTimeout(400);
@@ -134,6 +146,17 @@ async function runQA() {
   if (numDownfallActive.includes('numenor_armenelos')) {
     throw new Error('Numenor should not be active after Downfall.');
   }
+
+  // Living Atlas layers & Cartographic Revelation + Minas Tirith 7 tiers
+  await page.click('[data-epoch-id="war_of_the_ring"]');
+  await page.waitForTimeout(600);
+  await page.selectOption('[data-testid="select-revelation"]', 'rev_mindolluin_keel');
+  await page.waitForTimeout(400);
+  await snap('12_living_atlas_layers.png');
+  await page.click('text=Reveal Earlier Layer');
+  await page.waitForTimeout(600);
+  await snap('13_minas_tirith_seven_tiers.png');
+  await page.click('[data-testid="btn-exit-settlement"]');
 
   // Scenario 13-16: Quality Tier & Migraine Mode
   await page.click('[data-testid="btn-migraine"]');

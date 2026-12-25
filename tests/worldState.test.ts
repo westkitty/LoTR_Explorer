@@ -3,6 +3,13 @@ import { ARTIFACT_MAP } from '../src/data/artifacts';
 import { EPOCHS, EPOCH_MAP } from '../src/data/chronology';
 import { SIGNATURE_EXPERIENCES } from '../src/data/discoveries';
 import { ENTITY_MAP } from '../src/data/entities';
+import {
+  CARTOGRAPHIC_REVELATIONS,
+  HISTORIC_ROADS,
+  MOUNTAIN_RANGES,
+  RIVER_SYSTEMS,
+  SURVIVING_ANCHORS,
+} from '../src/data/geography';
 import { WorldStateStore } from '../src/state/worldState';
 
 describe('ARDA Authoritative World State & Canonical Invariants', () => {
@@ -61,5 +68,27 @@ describe('ARDA Authoritative World State & Canonical Invariants', () => {
 
     store.resetJournal();
     expect(store.getState().journal.completedDiscoveries).toHaveLength(0);
+  });
+
+  it('maintains shared cartographic source of truth, surviving anchors, and Living Atlas toggles', () => {
+    expect(MOUNTAIN_RANGES.length).toBeGreaterThanOrEqual(9);
+    expect(RIVER_SYSTEMS.length).toBeGreaterThanOrEqual(8);
+    expect(HISTORIC_ROADS.length).toBeGreaterThanOrEqual(5);
+    expect(SURVIVING_ANCHORS.map((a) => a.id)).toEqual(['tol_fuin', 'himling']);
+    expect(CARTOGRAPHIC_REVELATIONS).toHaveLength(4);
+
+    // Himling anchor coordinates must match Himring entity coordinates
+    expect(SURVIVING_ANCHORS[1].coords[0]).toBe(ENTITY_MAP.himring.coords.x);
+    expect(SURVIVING_ANCHORS[1].coords[1]).toBe(ENTITY_MAP.himring.coords.z);
+
+    const store = new WorldStateStore('third_age_peace');
+    expect(store.getState().atlasLayers.rivers).toBe(true);
+    store.toggleAtlasLayer('rivers');
+    expect(store.getState().atlasLayers.rivers).toBe(false);
+
+    store.triggerRevelation('rev_greenway');
+    expect(store.getState().activeRevelationId).toBe('rev_greenway');
+    store.clearRevelation();
+    expect(store.getState().activeRevelationId).toBeNull();
   });
 });

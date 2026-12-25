@@ -52,6 +52,13 @@ export interface PalimpsestState {
   mode: PalimpsestMode;
 }
 
+export interface AtlasLayersState {
+  rivers: boolean;
+  roads: boolean;
+  realms: boolean;
+  anchors: boolean;
+}
+
 export interface WorldState {
   epochId: EpochId;
   scale: ScaleLevel;
@@ -60,6 +67,8 @@ export interface WorldState {
   activeSettlementEntityId: string | null;
   selectedArtifactId: string | null;
   palimpsest: PalimpsestState;
+  atlasLayers: AtlasLayersState;
+  activeRevelationId: string | null;
   paused: boolean;
   musicSkipped: boolean;
   activeJourneyId: string | null;
@@ -159,6 +168,13 @@ export class WorldStateStore {
         blend: 0,
         mode: 'dissolve',
       },
+      atlasLayers: {
+        rivers: true,
+        roads: true,
+        realms: true,
+        anchors: true,
+      },
+      activeRevelationId: null,
       paused: false,
       musicSkipped: initialEpoch !== 'ainulindale',
       activeJourneyId: null,
@@ -391,6 +407,27 @@ export class WorldStateStore {
   public togglePause(): void {
     this.state = { ...this.state, paused: !this.state.paused };
     this.emit(['paused']);
+  }
+
+  public toggleAtlasLayer(layer: keyof AtlasLayersState): void {
+    this.state = {
+      ...this.state,
+      atlasLayers: {
+        ...this.state.atlasLayers,
+        [layer]: !this.state.atlasLayers[layer],
+      },
+    };
+    this.emit(['atlasLayers']);
+  }
+
+  public triggerRevelation(revelationId: string): void {
+    this.state = { ...this.state, activeRevelationId: revelationId };
+    this.emit(['activeRevelationId']);
+  }
+
+  public clearRevelation(): void {
+    this.state = { ...this.state, activeRevelationId: null };
+    this.emit(['activeRevelationId']);
   }
 
   public toggleSightlineProbe(): void {

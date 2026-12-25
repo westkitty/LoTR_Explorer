@@ -3,6 +3,7 @@ import { ARTIFACT_MAP } from '../data/artifacts';
 import { EPOCHS } from '../data/chronology';
 import { GUIDED_JOURNEYS } from '../data/discoveries';
 import { ENTITY_MAP } from '../data/entities';
+import { CARTOGRAPHIC_REVELATIONS } from '../data/geography';
 import { CANONICAL_SOURCES } from '../data/sources';
 import { ScaleLevel } from '../data/types';
 import { Engine } from '../engine/Engine';
@@ -192,6 +193,36 @@ export class ObservatoryUI {
         banner.appendChild(row);
         leftSlot.appendChild(banner);
       }
+    } else if (state.activeRevelationId) {
+      const rev = CARTOGRAPHIC_REVELATIONS.find((r) => r.id === state.activeRevelationId);
+      if (rev) {
+        const revCard = document.createElement('div');
+        revCard.className = 'journey-banner';
+        revCard.innerHTML = `
+          <div class="section-label">Cartographic Revelation</div>
+          <strong>${rev.title}</strong>
+          <p class="panel-sub">Anomaly: ${rev.anomalyDetail}</p>
+          <p class="panel-body">${rev.revealedTruth}</p>
+        `;
+        const row = document.createElement('div');
+        row.className = 'toolbar-actions';
+        const earlierBtn = document.createElement('button');
+        earlierBtn.className = 'btn btn-primary';
+        earlierBtn.textContent = 'Reveal Earlier Layer';
+        earlierBtn.onclick = () => {
+          this.store.setEpoch(rev.presentEpochId);
+          this.store.setPalimpsest({ enabled: true, compareEpochId: rev.earlierEpochId, blend: 0.6 });
+          if (rev.scale === 'settlement') this.store.enterSettlement(rev.entityId);
+          else this.store.setScale('continental', rev.entityId);
+        };
+        const closeRev = document.createElement('button');
+        closeRev.className = 'btn';
+        closeRev.textContent = 'Clear Revelation';
+        closeRev.onclick = () => this.store.clearRevelation();
+        row.append(earlierBtn, closeRev);
+        revCard.appendChild(row);
+        leftSlot.appendChild(revCard);
+      }
     }
 
     const rightSlot = this.buildInspectorPanel();
@@ -259,6 +290,48 @@ export class ObservatoryUI {
       const pct = document.createElement('span');
       pct.textContent = `${Math.round(state.palimpsest.blend * 100)}%`;
       palBar.append(sel, slider, pct);
+    }
+
+    if (state.scale === 'continental' || state.scale === 'regional') {
+      const layerSep = document.createElement('span');
+      layerSep.textContent = '| Atlas Layers:';
+      layerSep.style.marginLeft = '6px';
+      palBar.appendChild(layerSep);
+
+      const layerDefs: Array<{ key: keyof typeof state.atlasLayers; label: string }> = [
+        { key: 'rivers', label: 'Rivers' },
+        { key: 'roads', label: 'Roads & Sea Lanes' },
+        { key: 'realms', label: 'Realms' },
+        { key: 'anchors', label: 'Beleriand Anchors' },
+      ];
+      for (const l of layerDefs) {
+        const lb = document.createElement('button');
+        lb.className = `btn ${state.atlasLayers[l.key] ? 'btn-active' : ''}`;
+        lb.dataset.testid = `btn-layer-${l.key}`;
+        lb.textContent = l.label;
+        lb.onclick = () => this.store.toggleAtlasLayer(l.key);
+        palBar.appendChild(lb);
+      }
+
+      const revSel = document.createElement('select');
+      revSel.className = 'btn';
+      revSel.dataset.testid = 'select-revelation';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = 'Cartographic Revelations…';
+      revSel.appendChild(defOpt);
+      for (const rev of CARTOGRAPHIC_REVELATIONS) {
+        const opt = document.createElement('option');
+        opt.value = rev.id;
+        opt.textContent = rev.title;
+        opt.selected = state.activeRevelationId === rev.id;
+        revSel.appendChild(opt);
+      }
+      revSel.onchange = () => {
+        if (revSel.value) this.store.triggerRevelation(revSel.value);
+        else this.store.clearRevelation();
+      };
+      palBar.appendChild(revSel);
     }
     dock.appendChild(palBar);
 

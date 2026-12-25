@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import { ENTITIES, ENTITY_MAP } from '../../data/entities';
+import {
+  distanceToPolyline2D,
+  HISTORIC_ROADS,
+  MOUNTAIN_RANGES,
+  RIVER_SYSTEMS,
+  SURVIVING_ANCHORS,
+} from '../../data/geography';
 import { ChronologyEntry, EpochId, HistoricalEntity } from '../../data/types';
-import { PalimpsestState, QualityTier } from '../../state/worldState';
+import { PalimpsestState, QualityTier, WorldStateStore } from '../../state/worldState';
 import { buildProceduralTerrain, fbm2 } from '../TerrainBuilder';
 import { WaterSystem } from '../WaterSystem';
-import { WorldStateStore } from '../../state/worldState';
 
 export interface ProjectedMarker {
   entity: HistoricalEntity;
@@ -14,13 +20,61 @@ export interface ProjectedMarker {
   presence: string;
 }
 
+function createStarNumenorGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  const points = 10;
+  const outerR = 11.5;
+  const innerR = 5.4;
+  for (let i = 0; i < points; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    // Orient Forostar pointing north (-Z in 3D after rotateX(-PI/2))
+    const angle = (i / points) * Math.PI * 2 + Math.PI / 2;
+    const x = Math.cos(angle) * r;
+    const y = Math.sin(angle) * r;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 1.8,
+    bevelEnabled: true,
+    bevelThickness: 0.45,
+    bevelSize: 0.55,
+    bevelSegments: 2,
+  });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+function disposeGroupChildren(group: THREE.Group): void {
+  while (group.children.length > 0) {
+    const c = group.children[0];
+    group.remove(c);
+    c.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      if (m.material) {
+        if (Array.isArray(m.material)) m.material.forEach((mm) => mm.dispose());
+        else m.material.dispose();
+      }
+    });
+  }
+}
+
 export class WorldMapScene {
   public readonly group = new THREE.Group();
   private water: WaterSystem;
   private mainTerrain: THREE.Mesh | null = null;
   private beleriandMesh: THREE.Mesh | null = null;
-  private numenorMesh: THREE.Mesh | null = null;
+  private numenorGroup: THREE.Group | null = null;
+  private numenorBodyMat: THREE.MeshStandardMaterial | null = null;
   private unwrittenVeil: THREE.Mesh;
+
+  private riverGroup = new THREE.Group();
+  private roadGroup = new THREE.Group();
+  private realmGroup = new THREE.Group();
+  private anchorGroup = new THREE.Group();
   private routeLinesGroup = new THREE.Group();
   private markerMeshes = new Map<string, THREE.Mesh>();
   private markersGroup = new THREE.Group();
@@ -43,15 +97,21 @@ export class WorldMapScene {
     this.unwrittenVeil.position.set(78, 3.2, 26);
     this.group.add(this.unwrittenVeil);
 
-    this.group.add(this.routeLinesGroup);
-    this.group.add(this.markersGroup);
+    this.group.add(
+      this.riverGroup,
+      this.roadGroup,
+      this.realmGroup,
+      this.anchorGroup,
+      this.routeLinesGroup,
+      this.markersGroup
+    );
     this.rebuildTerrains('medium');
     this.buildMarkers();
   }
 
   public rebuildTerrains(quality: QualityTier): void {
     this.quality = quality;
-    const seg = quality === 'low' ? 40 : quality === 'medium' ? 72 : 104;
+    const seg = quality === 'low' ? 44 : quality === 'medium' ? 80 : 112;
 
     if (this.mainTerrain) {
       this.group.remove(this.mainTerrain);
@@ -61,61 +121,99 @@ export class WorldMapScene {
       this.group.remove(this.beleriandMesh);
       this.beleriandMesh.geometry.dispose();
     }
-    if (this.numenorMesh) {
-      this.group.remove(this.numenorMesh);
-      this.numenorMesh.geometry.dispose();
+    if (this.numenorGroup) {
+      this.group.remove(this.numenorGroup);
+      disposeGroupChildren(this.numenorGroup);
     }
 
-    // Main Middle-earth & Aman relief
+    const meRanges = MOUNTAIN_RANGES.filter((r) => r.region === 'middle_earth' || r.region === 'aman');
+    const meRivers = RIVER_SYSTEMS.filter((r) => r.region === 'middle_earth');
+
+    // Main Middle-earth & Aman relief driven by MOUNTAIN_RANGES & RIVER_SYSTEMS splines
     this.mainTerrain = buildProceduralTerrain({
       width: 210,
       depth: 140,
       segmentsX: seg,
       segmentsZ: Math.round(seg * 0.66),
       heightFn: (x, z) => {
-        // Western Aman strip
-        if (x < -58) {
-          const ridge = Math.exp(-Math.pow((x + 73) / 6, 2)) * 11;
-          const shore = Math.max(0, 1 - Math.abs(x + 76) / 22);
-          return (shore * 3.5 + ridge + fbm2(x * 0.08, z * 0.08) * 3.2) - 0.8;
-        }
         // Sundering Sea gap
         if (x >= -58 && x < -4) {
           return -3.2;
         }
-        // Middle-earth landmass (east of x = -4, Gulf of Lune around x=-2, z=-10)
+        // Western Aman strip
+        if (x < -58) {
+          const pelori = meRanges.find((r) => r.id === 'pelori');
+          const dPelori = pelori ? distanceToPolyline2D(x, z, pelori.points) : 99;
+          const ridge = Math.exp(-Math.pow(dPelori / 4.2, 2)) * 11.5;
+          const shore = Math.max(0, 1 - Math.abs(x + 76) / 22);
+          return shore * 3.2 + ridge + fbm2(x * 0.08, z * 0.08) * 2.5 - 0.8;
+        }
+
+        // Middle-earth landmass
         const gulf = Math.exp(-((x + 2) * (x + 2) / 48 + (z + 10) * (z + 10) / 30)) * 5.2;
-        const mistyMts = Math.exp(-Math.pow((x - 28 + z * 0.12) / 4.2, 2)) * 9.5 * (z < 18 && z > -42 ? 1 : 0.2);
-        const mordorRing = Math.exp(-Math.pow((x - 58) / 14, 2) - Math.pow((z - 24) / 12, 2)) * 5.5;
-        const base = 1.6 + fbm2(x * 0.05 + 4, z * 0.05 + 2) * 3.8;
-        return base + mistyMts + mordorRing - gulf;
+        const bayBelfalas = Math.exp(-((x - 32) * (x - 32) / 90 + (z - 42) * (z - 42) / 60)) * 4.8;
+
+        let mountainBoost = 0;
+        for (const r of meRanges) {
+          if (r.region !== 'middle_earth') continue;
+          const d = distanceToPolyline2D(x, z, r.points);
+          mountainBoost = Math.max(mountainBoost, Math.exp(-Math.pow(d / r.ridgeWidth, 2)) * r.peakHeight);
+        }
+
+        let riverCarve = 0;
+        for (const rv of meRivers) {
+          const d = distanceToPolyline2D(x, z, rv.points);
+          riverCarve = Math.max(riverCarve, Math.exp(-Math.pow(d / 2.2, 2)) * 0.9);
+        }
+
+        const base = 1.65 + fbm2(x * 0.05 + 4, z * 0.05 + 2) * 3.2;
+        return base + mountainBoost - riverCarve - gulf - bayBelfalas;
       },
       colorFn: (x, y, z) => {
         if (y < 0.15) return new THREE.Color('#1a334d');
-        if (x < -58) return y > 8 ? new THREE.Color('#e2e8f0') : new THREE.Color('#9fb58c');
-        if (x > 48 && z > 14 && z < 36) return new THREE.Color('#3b3330'); // Mordor ash
-        if (y > 8.5) return new THREE.Color('#cbd5e1');
-        if (y > 5.0) return new THREE.Color('#64748b');
+        if (x < -58) return y > 8.5 ? new THREE.Color('#e2e8f0') : new THREE.Color('#9fb58c');
+        // Mordor ash plateau
+        if (x > 50 && x < 69 && z > 14 && z < 34) return new THREE.Color('#3b3330');
+        if (y > 9.0) return new THREE.Color('#e2e8f0');
+        if (y > 5.8) return new THREE.Color('#64748b');
         return new THREE.Color('#476b43');
       },
     });
     this.group.add(this.mainTerrain);
 
-    // Separate Beleriand relief (west of Ered Luin, x in [-48, -4], z in [-52, 8])
+    // Separate Beleriand relief driven by Ered Wethrin, Echoriath, Ered Gorgoroth & Sirion/Gelion
+    const belRanges = MOUNTAIN_RANGES.filter((r) => r.region === 'beleriand');
+    const belRivers = RIVER_SYSTEMS.filter((r) => r.region === 'beleriand');
+
     this.beleriandMesh = buildProceduralTerrain({
       width: 52,
       depth: 66,
-      segmentsX: Math.round(seg * 0.4),
-      segmentsZ: Math.round(seg * 0.45),
+      segmentsX: Math.round(seg * 0.44),
+      segmentsZ: Math.round(seg * 0.5),
       heightFn: (lx, lz) => {
-        const edge = Math.min(1, (26 - Math.abs(lx)) / 9) * Math.min(1, (33 - Math.abs(lz)) / 9);
-        const thangorodrim = Math.exp(-((lx + 2) * (lx + 2) / 28 + (lz + 24) * (lz + 24) / 24)) * 12;
-        const echoriath = Math.exp(-Math.pow((Math.hypot(lx - 2, lz + 4) - 7) / 2.2, 2)) * 6.5;
-        return Math.max(-2.5, edge * (2.6 + fbm2(lx * 0.1, lz * 0.1) * 2.5) + thangorodrim + echoriath - 0.5);
+        const wx = lx - 26;
+        const wz = lz - 22;
+        const edge = Math.min(1, (26 - Math.abs(lx)) / 8.5) * Math.min(1, (33 - Math.abs(lz)) / 8.5);
+        const thangorodrim = Math.exp(-((wx + 24) * (wx + 24) / 22 + (wz + 50) * (wz + 50) / 18)) * 12;
+
+        let ridge = 0;
+        for (const r of belRanges) {
+          const d = distanceToPolyline2D(wx, wz, r.points);
+          ridge = Math.max(ridge, Math.exp(-Math.pow(d / r.ridgeWidth, 2)) * r.peakHeight);
+        }
+
+        let riverCarve = 0;
+        for (const rv of belRivers) {
+          const d = distanceToPolyline2D(wx, wz, rv.points);
+          riverCarve = Math.max(riverCarve, Math.exp(-Math.pow(d / 1.8, 2)) * 0.85);
+        }
+
+        return Math.max(-2.5, edge * (2.5 + fbm2(lx * 0.1, lz * 0.1) * 2.2) + thangorodrim + ridge - riverCarve - 0.4);
       },
       colorFn: (_x, y) => {
         if (y < 0.1) return new THREE.Color('#1b3650');
-        if (y > 8.5) return new THREE.Color('#94a3b8');
+        if (y > 8.2) return new THREE.Color('#cbd5e1');
+        if (y > 5.4) return new THREE.Color('#64748b');
         return new THREE.Color('#3d6142');
       },
     });
@@ -124,13 +222,19 @@ export class WorldMapScene {
     belMat.transparent = true;
     this.group.add(this.beleriandMesh);
 
-    // Separate Star-shaped Númenor relief
-    this.numenorMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(8.5, 10.5, 2.2, 5),
-      new THREE.MeshStandardMaterial({ color: '#5b7a53', roughness: 0.78, transparent: true })
+    // 5-Pointed Star Númenor (Forostar, Andustar, Hyarnustar, Hyarrostar, Orrostar + Meneltarma)
+    this.numenorGroup = new THREE.Group();
+    this.numenorBodyMat = new THREE.MeshStandardMaterial({ color: '#5b7a53', roughness: 0.78, transparent: true });
+    const starMesh = new THREE.Mesh(createStarNumenorGeometry(), this.numenorBodyMat);
+    starMesh.position.y = -0.3;
+    const meneltarma = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 3.2, 4.2, 8),
+      new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85, transparent: true })
     );
-    this.numenorMesh.position.set(-46, 0.7, 24);
-    this.group.add(this.numenorMesh);
+    meneltarma.position.y = 3.2;
+    this.numenorGroup.add(starMesh, meneltarma);
+    this.numenorGroup.position.set(-46, 0.2, 24);
+    this.group.add(this.numenorGroup);
   }
 
   private buildMarkers(): void {
@@ -156,7 +260,6 @@ export class WorldMapScene {
     // Beleriand presence & Palimpsest ghosting
     if (this.beleriandMesh) {
       const belMat = this.beleriandMesh.material as THREE.MeshStandardMaterial;
-      const compareEntry = palimpsest.compareEpochId ? store.getCurrentEpoch() : null;
       const showGhost = palimpsest.enabled && !entry.beleriandPresent && palimpsest.compareEpochId?.startsWith('beleriand');
       if (entry.beleriandPresent) {
         this.beleriandMesh.visible = true;
@@ -169,23 +272,19 @@ export class WorldMapScene {
       } else {
         this.beleriandMesh.visible = false;
       }
-      void compareEntry;
     }
 
-    // Númenor presence & Palimpsest
-    if (this.numenorMesh) {
-      const numMat = this.numenorMesh.material as THREE.MeshStandardMaterial;
+    // Númenor 5-pointed star presence & Palimpsest
+    if (this.numenorGroup && this.numenorBodyMat) {
       if (entry.numenorPresent) {
-        this.numenorMesh.visible = true;
-        this.numenorMesh.position.y = 0.7;
-        numMat.opacity = 1.0;
-        numMat.color.set(entry.epochId === 'numenor_shadow' ? '#4a3d3b' : '#5b7a53');
+        this.numenorGroup.visible = true;
+        this.numenorBodyMat.opacity = 1.0;
+        this.numenorBodyMat.color.set(entry.epochId === 'numenor_shadow' ? '#4a3d3b' : '#5b7a53');
       } else if (palimpsest.enabled && (palimpsest.compareEpochId === 'numenor_zenith' || palimpsest.compareEpochId === 'numenor_shadow')) {
-        this.numenorMesh.visible = true;
-        this.numenorMesh.position.y = 0.7;
-        numMat.opacity = Math.max(0.25, palimpsest.blend * 0.75);
+        this.numenorGroup.visible = true;
+        this.numenorBodyMat.opacity = Math.max(0.28, palimpsest.blend * 0.78);
       } else {
-        this.numenorMesh.visible = false;
+        this.numenorGroup.visible = false;
       }
     }
 
@@ -227,15 +326,123 @@ export class WorldMapScene {
       mesh.scale.setScalar(scale);
     }
 
+    this.rebuildCartographicLayers(entry.epochId, palimpsest, state.atlasLayers);
     this.rebuildRoutes(entry.epochId);
   }
 
-  private rebuildRoutes(epochId: EpochId): void {
-    while (this.routeLinesGroup.children.length > 0) {
-      const c = this.routeLinesGroup.children[0] as THREE.Line;
-      this.routeLinesGroup.remove(c);
-      c.geometry.dispose();
+  private rebuildCartographicLayers(
+    epochId: EpochId,
+    palimpsest: PalimpsestState,
+    layers: { rivers: boolean; roads: boolean; realms: boolean; anchors: boolean }
+  ): void {
+    disposeGroupChildren(this.riverGroup);
+    disposeGroupChildren(this.roadGroup);
+    disposeGroupChildren(this.realmGroup);
+    disposeGroupChildren(this.anchorGroup);
+
+    // 1. Rivers
+    this.riverGroup.visible = layers.rivers;
+    if (layers.rivers) {
+      for (const rv of RIVER_SYSTEMS) {
+        const active = rv.activeEpochs.includes(epochId);
+        const ghost = palimpsest.enabled && palimpsest.compareEpochId && rv.activeEpochs.includes(palimpsest.compareEpochId);
+        if (!active && !ghost) continue;
+
+        const pts = rv.points.map(([x, z]) => new THREE.Vector3(x, 2.2, z));
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const geo = new THREE.TubeGeometry(curve, 24, rv.width * 0.42, 5, false);
+        const mat = new THREE.MeshBasicMaterial({
+          color: active ? '#38bdf8' : '#7dd3fc',
+          transparent: true,
+          opacity: active ? 0.78 : 0.42,
+        });
+        this.riverGroup.add(new THREE.Mesh(geo, mat));
+      }
     }
+
+    // 2. Historic Roads & Sea Lanes
+    this.roadGroup.visible = layers.roads;
+    if (layers.roads) {
+      for (const rd of HISTORIC_ROADS) {
+        const active = rd.activeEpochs.includes(epochId);
+        const ghost = palimpsest.enabled && palimpsest.compareEpochId && rd.activeEpochs.includes(palimpsest.compareEpochId);
+        if (!active && !ghost) continue;
+
+        const pts = rd.points.map(([x, z]) => new THREE.Vector3(x, rd.kind === 'sea_lane' ? 0.65 : 2.6, z));
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        if (rd.kind === 'sea_lane' || rd.kind === 'ruined_road') {
+          const line = new THREE.Line(
+            geo,
+            new THREE.LineDashedMaterial({
+              color: rd.kind === 'sea_lane' ? '#fbbf24' : '#a3b18a',
+              dashSize: 1.6,
+              gapSize: 1.0,
+              transparent: true,
+              opacity: active ? 0.8 : 0.45,
+            })
+          );
+          line.computeLineDistances();
+          this.roadGroup.add(line);
+        } else {
+          this.roadGroup.add(
+            new THREE.Line(
+              geo,
+              new THREE.LineBasicMaterial({
+                color: '#eab308',
+                transparent: true,
+                opacity: active ? 0.85 : 0.45,
+              })
+            )
+          );
+        }
+      }
+    }
+
+    // 3. Realm Boundary Rings
+    this.realmGroup.visible = layers.realms;
+    if (layers.realms) {
+      for (const entity of ENTITIES) {
+        if (entity.type !== 'realm' && entity.type !== 'forest') continue;
+        if (!entity.existenceEpochs.includes(epochId)) continue;
+        const ringGeo = new THREE.RingGeometry(5.5, 6.0, 28);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: entity.region === 'beleriand' ? '#7dd3fc' : '#dfc07c',
+          transparent: true,
+          opacity: 0.35,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.set(entity.coords.x, 3.0, entity.coords.z);
+        this.realmGroup.add(ring);
+      }
+    }
+
+    // 4. Surviving Beleriand Anchors (Tol Fuin & Himling)
+    this.anchorGroup.visible = layers.anchors;
+    if (layers.anchors) {
+      for (const anc of SURVIVING_ANCHORS) {
+        const isFirstAge = anc.firstAgeEpochs.includes(epochId);
+        const isLater = anc.laterEpochs.includes(epochId);
+        if (!isFirstAge && !isLater) continue;
+
+        const isle = new THREE.Mesh(
+          new THREE.ConeGeometry(1.9, isLater ? 2.6 : 1.4, 6),
+          new THREE.MeshStandardMaterial({
+            color: '#94a3b8',
+            emissive: '#38bdf8',
+            emissiveIntensity: 0.35,
+            roughness: 0.7,
+          })
+        );
+        isle.position.set(anc.coords[0], isLater ? 0.8 : anc.elevation, anc.coords[1]);
+        this.anchorGroup.add(isle);
+      }
+    }
+  }
+
+  private rebuildRoutes(epochId: EpochId): void {
+    disposeGroupChildren(this.routeLinesGroup);
 
     const addRoute = (ids: string[], color: string) => {
       const pts: THREE.Vector3[] = [];
